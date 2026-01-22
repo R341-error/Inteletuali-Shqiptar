@@ -1,0 +1,232 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button } from "@/components/ui/button";
+import { Menu, Sparkles } from "lucide-react";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { AnimatePresence } from 'framer-motion';
+
+import ChatSidebar from '@/components/chat/ChatSidebar';
+import ChatMessage from '@/components/chat/ChatMessage';
+import ChatInput from '@/components/chat/ChatInput';
+import WelcomeScreen from '@/components/chat/WelcomeScreen';
+
+export default function Chat() {
+  const [currentConversationId, setCurrentConversationId] = useState(null);
+  const [messages, setMessages] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const scrollRef = useRef(null);
+  const queryClient = useQueryClient();
+
+  // Fetch conversations
+  const { data: conversations = [], isLoading: conversationsLoading } = useQuery({
+    queryKey: ['conversations'],
+    queryFn: () => base44.entities.Conversation.list('-updated_date'),
+  });
+
+  // Load conversation messages when selected
+  useEffect(() => {
+    if (currentConversationId) {
+      const conv = conversations.find(c => c.id === currentConversationId);
+      if (conv) {
+        setMessages(conv.messages || []);
+      }
+    } else {
+      setMessages([]);
+    }
+  }, [currentConversationId, conversations]);
+
+  // Auto scroll to bottom
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+  }, [messages]);
+
+  // Create new conversation
+  const createConversation = useMutation({
+    mutationFn: async (firstMessage) => {
+      const conv = await base44.entities.Conversation.create({
+        title: firstMessage.substring(0, 50) + (firstMessage.length > 50 ? '...' : ''),
+        messages: []
+      });
+      return conv;
+    },
+    onSuccess: (conv) => {
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      setCurrentConversationId(conv.id);
+    }
+  });
+
+  // Update conversation
+  const updateConversation = useMutation({
+    mutationFn: async ({ id, messages }) => {
+      await base44.entities.Conversation.update(id, { messages });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    }
+  });
+
+  // Delete conversation
+  const deleteConversation = useMutation({
+    mutationFn: async (id) => {
+      await base44.entities.Conversation.delete(id);
+    },
+    onSuccess: (_, deletedId) => {
+      queryClient.invalidateQueries({ queryKey: ['conversations'] });
+      if (currentConversationId === deletedId) {
+        setCurrentConversationId(null);
+        setMessages([]);
+      }
+    }
+  });
+
+  // Send message
+  const handleSend = async (content) => {
+    const userMessage = {
+      role: 'user',
+      content,
+      timestamp: new Date().toISOString()
+    };
+
+    let convId = currentConversationId;
+
+    // Create new conversation if needed
+    if (!convId) {
+      const conv = await createConversation.mutateAsync(content);
+      convId = conv.id;
+    }
+
+    // Add user message to local state
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
+    setIsLoading(true);
+
+    // Save user message
+    await updateConversation.mutateAsync({ id: convId, messages: updatedMessages });
+
+    // Get AI response
+    const response = await base44.integrations.Core.InvokeLLM({
+      prompt: `Ti je "Intelektuali Shqipetar", një asistent AI i zgjuar dhe i sjellshëm që flet shqip. Përgjigju në mënyrë të qartë, profesionale dhe të dobishme. 
+
+Konteksti i bisedës:
+${updatedMessages.map(m => `${m.role === 'user' ? 'Përdoruesi' : 'Asistenti'}: ${m.content}`).join('\n')}
+
+Përgjigju pyetjes/kërkesës së fundit të përdoruesit në shqip:`,
+    });
+
+    const assistantMessage = {
+      role: 'assistant',
+      content: response,
+      timestamp: new Date().toISOString()
+    };
+
+    // Add assistant message
+    const finalMessages = [...updatedMessages, assistantMessage];
+    setMessages(finalMessages);
+    setIsLoading(false);
+
+    // Save full conversation
+    await updateConversation.mutateAsync({ id: convId, messages: finalMessages });
+  };
+
+  // New chat
+  const handleNewChat = () => {
+    setCurrentConversationId(null);
+    setMessages([]);
+    setSidebarOpen(false);
+  };
+
+  // Select conversation
+  const handleSelectConversation = (id) => {
+    setCurrentConversationId(id);
+    setSidebarOpen(false);
+  };
+
+  return (
+    <div className="flex h-screen bg-gradient-to-br from-slate-50 to-slate-100">
+      {/* Sidebar */}
+      <ChatSidebar
+        conversations={conversations}
+        currentId={currentConversationId}
+        onSelect={handleSelectConversation}
+        onNew={handleNewChat}
+        onDelete={(id) => deleteConversation.mutate(id)}
+        isOpen={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+      />
+
+      {/* Main Content */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header */}
+        <header className="flex items-center gap-4 px-4 py-3 border-b border-slate-200 bg-white/80 backdrop-blur-xl">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-500/20">
+              <Sparkles className="h-4 w-4 text-white" />
+            </div>
+            <div>
+              <h2 className="font-semibold text-slate-800 text-sm">Intelektuali Shqipetar</h2>
+              <p className="text-xs text-slate-500">Gjithmonë gati për t'ju ndihmuar</p>
+            </div>
+          </div>
+        </header>
+
+        {/* Messages Area */}
+        {messages.length === 0 && !isLoading ? (
+          <WelcomeScreen onSuggestionClick={handleSend} />
+        ) : (
+          <ScrollArea ref={scrollRef} className="flex-1">
+            <div className="max-w-3xl mx-auto">
+              <AnimatePresence mode="popLayout">
+                {messages.map((message, index) => (
+                  <ChatMessage
+                    key={index}
+                    message={message}
+                    isLast={index === messages.length - 1}
+                  />
+                ))}
+              </AnimatePresence>
+              
+              {isLoading && (
+                <div className="flex gap-4 px-4 py-6 md:px-6 bg-slate-50/50">
+                  <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-md shadow-blue-500/20">
+                    <Sparkles className="h-4 w-4 text-white" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="flex gap-1">
+                      <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                      <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                      <span className="w-2 h-2 bg-blue-500 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                    </div>
+                    <span className="text-sm text-slate-500 ml-2">Po mendoj...</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        )}
+
+        {/* Input */}
+        <ChatInput
+          onSend={handleSend}
+          isLoading={isLoading}
+          disabled={conversationsLoading}
+        />
+      </div>
+    </div>
+  );
+}

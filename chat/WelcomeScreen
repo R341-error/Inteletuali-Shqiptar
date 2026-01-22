@@ -1,0 +1,88 @@
+import React from 'react';
+import { motion } from 'framer-motion';
+import { Sparkles, MessageSquare, Lightbulb, BookOpen } from 'lucide-react';
+
+const suggestions = [
+  {
+    icon: Lightbulb,
+    text: "Më shpjego teorinë e relativitetit",
+    color: "from-amber-500 to-orange-500"
+  },
+  {
+    icon: BookOpen,
+    text: "Shkruaj një poezi për natyrën",
+    color: "from-green-500 to-emerald-500"
+  },
+  {
+    icon: MessageSquare,
+    text: "Ndihmo me një email profesional",
+    color: "from-blue-500 to-cyan-500"
+  }
+];
+
+export default function WelcomeScreen({ onSuggestionClick }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      className="flex-1 flex flex-col items-center justify-center p-6 text-center"
+    >
+      {/* Logo */}
+      <motion.div
+        initial={{ scale: 0.8, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ delay: 0.1, type: "spring", stiffness: 200 }}
+        className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-2xl shadow-blue-500/30 mb-6"
+      >
+        <Sparkles className="h-10 w-10 text-white" />
+      </motion.div>
+
+      {/* Title */}
+      <motion.h1
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.2 }}
+        className="text-3xl md:text-4xl font-bold text-slate-800 mb-2"
+      >
+        Intelektuali Shqipetar
+      </motion.h1>
+      
+      <motion.p
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.3 }}
+        className="text-slate-500 text-lg mb-8 max-w-md"
+      >
+        Asistenti juaj i zgjuar për çdo pyetje. Si mund t'ju ndihmoj sot?
+      </motion.p>
+
+      {/* Suggestions */}
+      <motion.div
+        initial={{ y: 20, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ delay: 0.4 }}
+        className="grid gap-3 w-full max-w-lg"
+      >
+        {suggestions.map((suggestion, index) => (
+          <motion.button
+            key={index}
+            initial={{ x: -20, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            transition={{ delay: 0.5 + index * 0.1 }}
+            whileHover={{ scale: 1.02, x: 5 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => onSuggestionClick(suggestion.text)}
+            className="flex items-center gap-4 p-4 bg-white rounded-xl border border-slate-200 hover:border-slate-300 hover:shadow-lg transition-all duration-300 text-left group"
+          >
+            <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${suggestion.color} flex items-center justify-center shadow-md`}>
+              <suggestion.icon className="h-5 w-5 text-white" />
+            </div>
+            <span className="flex-1 text-slate-700 group-hover:text-slate-900 transition-colors">
+              {suggestion.text}
+            </span>
+          </motion.button>
+        ))}
+      </motion.div>
+    </motion.div>
+  );
+}

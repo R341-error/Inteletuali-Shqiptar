@@ -1,0 +1,72 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Send, Loader2 } from "lucide-react";
+import { motion } from "framer-motion";
+
+export default function ChatInput({ onSend, isLoading, disabled }) {
+  const [message, setMessage] = useState('');
+  const textareaRef = useRef(null);
+
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = Math.min(textareaRef.current.scrollHeight, 200) + 'px';
+    }
+  }, [message]);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (message.trim() && !isLoading && !disabled) {
+      onSend(message.trim());
+      setMessage('');
+      if (textareaRef.current) {
+        textareaRef.current.style.height = 'auto';
+      }
+    }
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit(e);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="border-t border-slate-200 bg-white/80 backdrop-blur-xl p-4"
+    >
+      <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
+        <div className="relative flex items-end gap-3 bg-slate-50 rounded-2xl border border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300 transition-all duration-300 p-2">
+          <Textarea
+            ref={textareaRef}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Shkruaj mesazhin tënd këtu..."
+            disabled={isLoading || disabled}
+            className="flex-1 min-h-[44px] max-h-[200px] resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 px-3 py-2.5 text-slate-700 placeholder:text-slate-400"
+            rows={1}
+          />
+          <Button
+            type="submit"
+            disabled={!message.trim() || isLoading || disabled}
+            className="flex-shrink-0 h-11 w-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg shadow-blue-500/20 disabled:opacity-50 disabled:shadow-none transition-all duration-300"
+          >
+            {isLoading ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <Send className="h-5 w-5" />
+            )}
+          </Button>
+        </div>
+        <p className="text-center text-xs text-slate-400 mt-3">
+          Intelektuali Shqipetar mund të bëjë gabime. Verifikoni informacionet e rëndësishme.
+        </p>
+      </form>
+    </motion.div>
+  );
+}
